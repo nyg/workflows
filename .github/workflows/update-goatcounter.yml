@@ -1,0 +1,66 @@
+name: Update GoatCounter script
+
+on:
+  workflow_call:
+    inputs:
+      script:
+        description: Path of the vendored count.js
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: update-goatcounter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open a pull request for a newer version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          versions=$(gh api repos/arp242/goatcounter/contents/public --jq '.[] | {sha, n: (.name | capture("^count\\.v(?<n>[0-9]+)\\.js$").n)} | "\(.n) \(.sha)"' | sort -n)
+          current_sha=$(git rev-parse "HEAD:$SCRIPT")
+          current=$(awk -v sha="$current_sha" '$2 == sha { print $1 }' <<< "$versions")
+          if [ -z "$current" ]; then
+            echo "::error::$SCRIPT is not an unmodified copy of a numbered count.js"
+            exit 1
+          fi
+          read -r newest newest_sha <<< "$(tail -n 1 <<< "$versions")"
+          if [ "$newest" = "$current" ]; then
+            echo "Already at v$current"
+            exit 0
+          fi
+
+          branch="chore/goatcounter-count-v$newest"
+          existing=$(gh pr list --head "$branch" --state all --json url,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | .[0].url // empty')
+          if [ -n "$existing" ]; then
+            echo "::notice::v$newest already has a pull request: $existing"
+            exit 0
+          fi
+
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/count.js" "https://gc.zgo.at/count.v$newest.js"
+          if [ "$(git hash-object --no-filters "$RUNNER_TEMP/count.js")" != "$newest_sha" ]; then
+            echo "::error::gc.zgo.at and arp242/goatcounter serve different files for v$newest"
+            exit 1
+          fi
+
+          cp "$RUNNER_TEMP/count.js" "$SCRIPT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898799+github-actions[bot]@users.noreply.github.com'
+          title="chore: update the GoatCounter script to count.v$newest.js"
+          git switch --create "$branch"
+          git commit --message "$title" "$SCRIPT"
+          git push --force origin "$branch"
+          gh pr create --title "$title" --body "Updates \`$SCRIPT\` from \`count.v$current.js\` to \`count.v$newest.js\` ([changelog](https://www.goatcounter.com/help/countjs-versions)). The file from \`gc.zgo.at\` is identical to the one in [arp242/goatcounter](https://github.com/arp242/goatcounter/blob/HEAD/public/count.v$newest.js)."
