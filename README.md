@@ -59,3 +59,78 @@ jobs:
 ```
 
 GitHub names the check after the calling job and the called job: with the job `ci` above, it is `ci / verify`. A ruleset that requires the check must use this name.
+
+## Electrobun CI
+
+Checks an Electrobun app written with Bun. The job `verify` runs `bun install --frozen-lockfile`, then the `typecheck`, `lint`, `test` and `build` scripts on Ubuntu. The job `test-windows` runs the `test` script on Windows. The `typecheck` script must prepare the Electrobun toolchain itself, e.g. `bunx electrobun prepare && tsc --build`.
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: nyg/workflows/.github/workflows/electrobun-ci.yml@<commit SHA> # v1.x.0
+```
+
+GitHub names the checks after the calling job and the called job: with the job `ci` above, they are `ci / verify` and `ci / test-windows`. A ruleset that requires the checks must use these names.
+
+## Electrobun release
+
+Releases an Electrobun app from `master`, for macOS on Apple Silicon and Windows x64.
+
+- It bumps the version in `package.json` with `npm version`, updates `CHANGELOG.md` with git-cliff, then commits, tags and pushes to `master`.
+- It builds the app with `bunx electrobun build --env=stable` on macOS and Windows runners.
+- It publishes a GitHub release with `<repo>-<version>-macos-arm64.dmg`, a single-file `<repo>-<version>-windows-x64-setup.exe` and a portable `<repo>-<version>-windows-x64-scoop.zip`. The release notes are the git-cliff changelog of the version followed by install instructions for each platform.
+- It sends the repository dispatch event `update-<repo>-cask` to [nyg/homebrew-tap](https://github.com/nyg/homebrew-tap), with `version` and `dmg_sha256` in the payload.
+- It writes `bucket/<repo>.json` in [nyg/scoop-bucket](https://github.com/nyg/scoop-bucket) and pushes it.
+
+`<repo>` is the name of the calling repository, which must also be the app name in `package.json`. The license in the Scoop manifest comes from `package.json`.
+
+```yaml
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type'
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: nyg/workflows/.github/workflows/electrobun-release.yml@<commit SHA> # v1.x.0
+    with:
+      bump: ${{ inputs.bump }}
+      display-name: Crypto Tools
+      scoop-description: A collection of cryptocurrency tools for Kraken and Binance exchanges.
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+```
+
+`display-name` is the app name Electrobun builds, as `app.name` in `electrobun.config.ts`. `RELEASE_TOKEN` must be able to push to `master` of the calling repository past its ruleset, send a repository dispatch to nyg/homebrew-tap and push to nyg/scoop-bucket.
