@@ -134,3 +134,37 @@ jobs:
 ```
 
 `display-name` is the app name Electrobun builds, as `app.name` in `electrobun.config.ts`. `RELEASE_TOKEN` must be able to push to `master` of the calling repository past its ruleset, send a repository dispatch to nyg/homebrew-tap and push to nyg/scoop-bucket.
+
+## pnpm GitHub Pages
+
+Builds a pnpm project and deploys its `dist` directory to GitHub Pages. The job `build` runs `pnpm install --frozen-lockfile`, then the `lint` and `test` scripts, skipping those that `package.json` does not define, then the `build` script. The job `deploy` publishes the site to the `github-pages` environment. pnpm comes from `packageManager` in `package.json` and Node from a `.node-version` file, so Renovate updates both in the calling repository.
+
+```yaml
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    uses: nyg/workflows/.github/workflows/pnpm-pages.yml@<commit SHA> # v1.x.0
+    with:
+      build-env: |
+        VITE_HIT_URL=${{ vars.HIT_URL }}
+```
+
+`build-env` is optional. Each `NAME=value` line becomes an environment variable of the `build` script, so the calling repository's `vars` reach the build.
+
+The repository's Pages source must be GitHub Actions. The called workflow sets no concurrency group, so the calling workflow sets `pages`.
