@@ -33,6 +33,33 @@ jobs:
 
 A pull request opened with `GITHUB_TOKEN` starts `pull_request` workflows only after someone with write access approves them in the pull request. In a repository where GitHub Actions may not create pull requests, enable "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General.
 
+## pnpm CI
+
+Checks a pnpm project on Ubuntu. The job `verify` runs `pnpm install --frozen-lockfile`, then the `lint`, `typecheck`, `test` and `build` scripts, skipping those that `package.json` does not define. pnpm comes from `packageManager` in `package.json` and Node from a `.node-version` file, so Renovate updates both in the calling repository.
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: nyg/workflows/.github/workflows/pnpm-ci.yml@<commit SHA> # v1.x.0
+```
+
+GitHub names the check after the calling job and the called job: with the job `ci` above, it is `ci / verify`. A ruleset that requires the check must use this name.
+
 ## Electrobun CI
 
 Checks an Electrobun app written with Bun. The job `verify` runs `bun install --frozen-lockfile`, then the `typecheck`, `lint`, `test` and `build` scripts on Ubuntu. The job `test-windows` runs the `test` script on Windows. The `typecheck` script must prepare the Electrobun toolchain itself, e.g. `bunx electrobun prepare && tsc --build`.
