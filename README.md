@@ -168,3 +168,35 @@ jobs:
 `build-env` is optional. Each `NAME=value` line becomes an environment variable of the `build` script, so the calling repository's `vars` reach the build.
 
 The repository's Pages source must be GitHub Actions. The called workflow sets no concurrency group, so the calling workflow sets `pages`.
+
+## Maven CI
+
+Checks a Maven project on Ubuntu. The job `verify` runs `mvn verify`, then `mvn sonar:sonar` when the calling workflow passes `SONAR_TOKEN`. The Sonar settings come from the project's `pom.xml`. The JDK comes from a `.tool-versions` file in the calling repository, such as `java temurin-25.0.4+7.0.LTS`, so Renovate updates it there.
+
+```yaml
+name: Java CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: nyg/workflows/.github/workflows/maven-ci.yml@<commit SHA> # v1.x.0
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+```
+
+`xvfb` is optional. With `xvfb: true` under `with:`, the job installs Xvfb and runs `mvn verify` under `xvfb-run`, for tests that need a display.
+
+Pass `SONAR_TOKEN` by name: `secrets: inherit` would hand every secret of the calling repository to this workflow. The check is `ci / verify`, as for pnpm CI.
