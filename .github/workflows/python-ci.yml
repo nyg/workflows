@@ -1,0 +1,32 @@
+name: Python CI
+
+on:
+  workflow_call:
+    inputs:
+      scripts:
+        description: Space-separated scripts to run with --help
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .tool-versions
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q .
+      - name: Run each script with --help
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          for script in $SCRIPTS; do
+            python "$script" --help
+          done
