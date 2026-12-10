@@ -203,7 +203,7 @@ Pass `SONAR_TOKEN` by name: `secrets: inherit` would hand every secret of the ca
 
 ## Python CI
 
-Checks a Python project made of plain scripts on Ubuntu. The job `verify` installs `requirements.txt` with pip, compiles every `.py` file, then runs each script listed in `scripts` with `--help`, which fails when one of its imports does. Python comes from a `.python-version` file in the calling repository, so Renovate updates it there.
+Checks a Python project made of plain scripts on Ubuntu. The job `verify` installs `requirements.txt` with pip, compiles every `.py` file, then runs each script listed in `scripts` with `--help`, which fails when one of its imports does. Python comes from a `.tool-versions` file in the calling repository, such as `python 3.14.10`, so Renovate updates it there.
 
 ```yaml
 name: CI
