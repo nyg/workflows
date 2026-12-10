@@ -200,3 +200,32 @@ jobs:
 `xvfb` is optional. With `xvfb: true` under `with:`, the job installs Xvfb and runs `mvn verify` under `xvfb-run`, for tests that need a display.
 
 Pass `SONAR_TOKEN` by name: `secrets: inherit` would hand every secret of the calling repository to this workflow. The check is `ci / verify`, as for pnpm CI.
+
+## Python CI
+
+Checks a Python project made of plain scripts on Ubuntu. The job `verify` installs `requirements.txt` with pip, compiles every `.py` file, then runs each script listed in `scripts` with `--help`, which fails when one of its imports does. Python comes from a `.python-version` file in the calling repository, so Renovate updates it there.
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: nyg/workflows/.github/workflows/python-ci.yml@<commit SHA> # v1.x.0
+    with:
+      scripts: download-tickets.py suggest-coupons.py
+```
+
+`scripts` is optional. The check is `ci / verify`, as for pnpm CI.
