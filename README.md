@@ -229,3 +229,45 @@ jobs:
 ```
 
 `scripts` is optional. The check is `ci / verify`, as for pnpm CI.
+
+## Rust release
+
+Releases the binary of a Cargo package from `master`, for Linux on x86_64 and arm64 and for macOS on Apple Silicon.
+
+- It reads the version of `package` from its `Cargo.toml` and stops if the release `<tag-prefix>v<version>` already exists, so a release starts with a version bump.
+- It runs `cargo clippy` with warnings as errors and `cargo test`, both with `--locked`.
+- It builds `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, which are static, and `aarch64-apple-darwin`, each on a runner of that architecture.
+- It publishes a GitHub release with the binaries, named `<package>-<target>`, a `SHA256SUMS` file and generated notes. The tag points at the commit the workflow ran on.
+
+The binary must have the name of the package. A release that is not a pre-release is GitHub's latest release, so `https://github.com/<owner>/<repo>/releases/latest/download/<package>-<target>` always serves the newest binary.
+
+```yaml
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Pre-release'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: nyg/workflows/.github/workflows/rust-release.yml@<commit SHA> # v1.x.0
+    with:
+      package: sh-setup
+      working-directory: setup
+      tag-prefix: sh-setup-
+      prerelease: ${{ inputs.prerelease }}
+```
+
+`working-directory` defaults to the repository root and `tag-prefix` to nothing.
