@@ -232,11 +232,11 @@ jobs:
 
 ## Rust release
 
-Releases the binary of a Cargo package from `master`, for Linux on x86_64 and arm64 and for macOS on Apple Silicon.
+Releases the binary of a Cargo package from `master`, for Linux and macOS, both on x86_64 and arm64.
 
 - It reads the version of `package` from its `Cargo.toml` and stops if the release `<tag-prefix>v<version>` already exists, so a release starts with a version bump.
 - It runs `cargo clippy` with warnings as errors and `cargo test`, both with `--locked`.
-- It builds `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, which are static, and `aarch64-apple-darwin`, each on a runner of that architecture.
+- It builds `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, which are static, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Each is built on a runner of that architecture, except `x86_64-apple-darwin`, which is cross-compiled on Apple Silicon.
 - It publishes a GitHub release with the binaries, named `<package>-<target>`, a `SHA256SUMS` file and generated notes. The tag points at the commit the workflow ran on.
 
 The binary must have the name of the package. A release that is not a pre-release is GitHub's latest release, so `https://github.com/<owner>/<repo>/releases/latest/download/<package>-<target>` always serves the newest binary.
