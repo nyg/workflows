@@ -79,6 +79,8 @@ jobs:
             runner: ubuntu-24.04-arm
           - target: aarch64-apple-darwin
             runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
